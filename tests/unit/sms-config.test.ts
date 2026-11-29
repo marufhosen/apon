@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import { productionSmsConfigurationError } from "@/lib/sms/config";
 
 describe("production SMS configuration", () => {
-  it("fails a production runtime that uses the console provider", () => {
+  it("allows a production runtime without an SMS integration", () => {
     expect(
       productionSmsConfigurationError({
         nodeEnv: "production",
         provider: "console",
       }),
-    ).toContain("SMS_PROVIDER=twilio");
+    ).toBeNull();
   });
 
   it("allows the production build phase without delivery credentials", () => {
@@ -32,5 +32,15 @@ describe("production SMS configuration", () => {
         from: "+8801000000000",
       }),
     ).toBeNull();
+  });
+
+  it("rejects partial Twilio credentials in production", () => {
+    expect(
+      productionSmsConfigurationError({
+        nodeEnv: "production",
+        provider: "twilio",
+        accountSid: "AC123",
+      }),
+    ).toContain("SMS_PROVIDER=twilio requires");
   });
 });

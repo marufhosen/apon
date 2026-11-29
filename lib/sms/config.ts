@@ -8,20 +8,24 @@ interface SmsConfiguration {
 }
 
 /**
- * Builds may run without delivery credentials, but every production runtime
- * (including jobs) must refuse to start with an unusable phone-verification gate.
+ * The console provider is allowed at runtime so deployments without an SMS
+ * integration can still serve the rest of the app. It never exposes OTPs in
+ * production (see `consoleProvider`). When Twilio is explicitly selected,
+ * however, partial credentials are a configuration error.
  */
 export function productionSmsConfigurationError(input: SmsConfiguration): string | null {
   if (input.nodeEnv !== "production" || input.nextPhase === "phase-production-build") {
     return null;
   }
 
-  if (input.provider === "twilio" && input.accountSid && input.authToken && input.from) {
+  if (input.provider === "console") {
     return null;
   }
 
+  if (input.accountSid && input.authToken && input.from) return null;
+
   return (
-    "Invalid SMS configuration: production requires SMS_PROVIDER=twilio plus " +
+    "Invalid SMS configuration: SMS_PROVIDER=twilio requires " +
     "TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM."
   );
 }

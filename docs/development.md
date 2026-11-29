@@ -47,8 +47,8 @@ with a readable message.
 | `BREVO_API_KEY`                                                          | production | Empty in dev → email is logged; production throws on send failure     |
 | `BREVO_SENDER_EMAIL`                                                     | production | Must be a registered, active sender in Brevo                          |
 | `BREVO_SENDER_NAME`                                                      | no         | Display name; defaults to `APON`                                      |
-| `SMS_PROVIDER`                                                           | production | `console` in dev; production runtime requires `twilio`                |
-| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM`               | production | All three are required for production SMS OTP delivery                |
+| `SMS_PROVIDER`                                                           | no         | `console` disables delivery safely in production; `twilio` enables it |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM`               | if Twilio  | All three are required when `SMS_PROVIDER=twilio`                      |
 | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | optional   | All three needed; or use `CLOUDINARY_URL`                             |
 | `CLOUDINARY_FOLDER`                                                      | no         | Default `apon`                                                        |
 | `CLOUDINARY_API_BASE`                                                    | no         | Test-only override for the local Cloudinary stand-in                  |

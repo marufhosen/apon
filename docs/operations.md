@@ -29,8 +29,9 @@ Production:
   and reset emails cannot be delivered and production startup fails. The sender
   must be registered and active in Brevo. `BREVO_SENDER_NAME` defaults to `APON`.
 - Cloudinary credentials if uploads are enabled
-- `SMS_PROVIDER=twilio` plus all Twilio credentials — the production runtime
-  fails fast without working SMS because RSVP depends on phone verification
+- `SMS_PROVIDER=console` may be used without Twilio; the app starts but phone
+  verification and new RSVPs remain unavailable. To enable them, use
+  `SMS_PROVIDER=twilio` plus all Twilio credentials.
 
 Development/test may omit all integrations; behavior is described in
 `docs/development.md`.
