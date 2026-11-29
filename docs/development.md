@@ -24,9 +24,9 @@ Sign in with a seeded email or username and the demo password
 `ayesha.1@example.com` (member). The seed prints the generated usernames.
 
 In development, verification and reset codes are stored in the `verifications`
-table (query by email); they are not sent anywhere unless `BREVO_API_KEY` is set.
+table (query by email); they are not sent anywhere unless an email provider is set.
 
-Register a sender in Brevo, then set `BREVO_SENDER_EMAIL` to that exact address.
+For Resend, verify a domain or sender and set `EMAIL_FROM` to that exact address.
 Every message is sent directly to its intended recipient. Required verification
 and reset sends fail visibly when Brevo rejects delivery.
 
@@ -44,7 +44,8 @@ with a readable message.
 | `BETTER_AUTH_SECRET`                                                     | yes        | ≥16 chars; use 32+ random chars                                       |
 | `BETTER_AUTH_URL`                                                        | no         | Default `http://localhost:3000`; must match the served origin         |
 | `NEXT_PUBLIC_APP_URL`                                                    | no         | Default `http://localhost:3000`; trusted origin and email links       |
-| `BREVO_API_KEY`                                                          | production | Empty in dev → email is logged; production throws on send failure     |
+| `RESEND_API_KEY` / `EMAIL_FROM`                                          | production | Preferred email provider and verified sender                          |
+| `BREVO_API_KEY`                                                          | fallback   | Optional fallback when Resend is not configured                       |
 | `BREVO_SENDER_EMAIL`                                                     | production | Must be a registered, active sender in Brevo                          |
 | `BREVO_SENDER_NAME`                                                      | no         | Display name; defaults to `APON`                                      |
 | `SMS_PROVIDER`                                                           | no         | `console` disables delivery safely in production; `twilio` enables it |

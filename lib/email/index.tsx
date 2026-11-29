@@ -2,6 +2,7 @@ import "server-only";
 
 import type { ReactElement } from "react";
 import { render } from "@react-email/render";
+import { Resend } from "resend";
 import { emailEnabled, env } from "@/lib/env";
 import { EmailButton, EmailLayout, EmailParagraph, OtpCode } from "@/lib/email/templates";
 import { activityUrl } from "@/lib/email/urls";
@@ -9,7 +10,8 @@ import { activityUrl } from "@/lib/email/urls";
 /**
  * Email delivery.
  *
- * Uses Brevo when BREVO_API_KEY and a registered sender are configured.
+ * Uses Resend when RESEND_API_KEY is configured, otherwise Brevo when its
+ * credentials are present. Resend takes precedence when both are set.
  * Without it — development only — messages are printed to the server console
  * so sign-up verification works with zero setup.
  */
@@ -19,6 +21,14 @@ export interface SendEmailInput {
   subject: string;
   react: ReactElement;
   delivery?: "best-effort" | "required";
+}
+
+let resendClient: Resend | null = null;
+
+function resend(): Resend {
+  if (!env.RESEND_API_KEY) throw new Error("RESEND_API_KEY is not set");
+  resendClient ??= new Resend(env.RESEND_API_KEY);
+  return resendClient;
 }
 
 export async function sendEmail({
@@ -35,41 +45,46 @@ export async function sendEmail({
   }
 
   try {
-    if (!env.BREVO_API_KEY) throw new Error("BREVO_API_KEY is not set");
-    if (!env.BREVO_SENDER_EMAIL) {
-      throw new Error("BREVO_SENDER_EMAIL is not set");
-    }
     const html = await render(react);
-    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: {
-        accept: "application/json",
-        "api-key": env.BREVO_API_KEY,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        sender: {
-          email: env.BREVO_SENDER_EMAIL,
-          name: env.BREVO_SENDER_NAME,
-        },
-        to: [{ email: to }],
+    if (env.RESEND_API_KEY) {
+      const { error } = await resend().emails.send({
+        from: env.EMAIL_FROM,
+        to,
         subject,
-        htmlContent: html,
-      }),
-      signal: AbortSignal.timeout(15_000),
-    });
-
-    if (!response.ok) {
-      const payload = (await response.json().catch(() => null)) as {
-        code?: string;
-        message?: string;
-      } | null;
-      const detail = payload?.message ?? payload?.code ?? response.statusText;
-      throw new Error(`Brevo failed with HTTP ${response.status}: ${detail}`);
+        html,
+      });
+      if (error) throw new Error(`Resend failed: ${error.name} — ${error.message}`);
+    } else {
+      if (!env.BREVO_API_KEY || !env.BREVO_SENDER_EMAIL) {
+        throw new Error("No email provider is configured");
+      }
+      const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          "api-key": env.BREVO_API_KEY,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          sender: { email: env.BREVO_SENDER_EMAIL, name: env.BREVO_SENDER_NAME },
+          to: [{ email: to }],
+          subject,
+          htmlContent: html,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          code?: string;
+          message?: string;
+        } | null;
+        const detail = payload?.message ?? payload?.code ?? response.statusText;
+        throw new Error(`Brevo failed with HTTP ${response.status}: ${detail}`);
+      }
     }
   } catch (err) {
     console.warn(
-      `[email:brevo:warn] Error sending to ${to}:`,
+      `[email:${env.RESEND_API_KEY ? "resend" : "brevo"}:warn] Error sending to ${to}:`,
       err instanceof Error ? err.message : err,
     );
     if (delivery === "required" || env.NODE_ENV !== "development") {
@@ -88,8 +103,7 @@ const appUrl = () => env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "");
 export type AuthCodePurpose = "email-verification" | "forget-password";
 
 /**
- * Account verification / password-reset code. Sent through Brevo's transactional
- * email API; never logged in production.
+ * Account verification / password-reset code. Never logged in production.
  */
 export function sendAuthCodeEmail(input: {
   to: string;
@@ -99,7 +113,7 @@ export function sendAuthCodeEmail(input: {
 }) {
   if (!emailEnabled && env.NODE_ENV === "production") {
     // Never fall back to logging a credential code in production.
-    throw new Error("BREVO_API_KEY must be set in production to send verification codes");
+    throw new Error("An email provider must be configured in production to send verification codes");
   }
   const bn = input.locale === "bn";
   const verify = input.purpose === "email-verification";

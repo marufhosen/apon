@@ -3,19 +3,19 @@ import { describe, expect, it } from "vitest";
 import { productionEmailConfigurationError } from "@/lib/email/config";
 
 describe("production email configuration", () => {
-  it("requires a Brevo API key at production runtime", () => {
+  it("requires an email provider at production runtime", () => {
     expect(
       productionEmailConfigurationError({
         nodeEnv: "production",
       }),
-    ).toContain("BREVO_API_KEY");
+    ).toContain("RESEND_API_KEY");
   });
 
   it("requires a registered Brevo sender at production runtime", () => {
     expect(
       productionEmailConfigurationError({
         nodeEnv: "production",
-        apiKey: "test-api-key",
+        brevoApiKey: "test-api-key",
       }),
     ).toContain("BREVO_SENDER_EMAIL");
   });
@@ -33,8 +33,17 @@ describe("production email configuration", () => {
     expect(
       productionEmailConfigurationError({
         nodeEnv: "production",
-        apiKey: "configured-api-key",
-        senderEmail: "hello@apon.example",
+        brevoApiKey: "configured-api-key",
+        brevoSenderEmail: "hello@apon.example",
+      }),
+    ).toBeNull();
+  });
+
+  it("accepts configured Resend delivery", () => {
+    expect(
+      productionEmailConfigurationError({
+        nodeEnv: "production",
+        resendApiKey: "re_configured",
       }),
     ).toBeNull();
   });

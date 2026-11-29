@@ -25,9 +25,9 @@ Production:
 
 - `DATABASE_URL`, `BETTER_AUTH_SECRET` (32+ random chars), `BETTER_AUTH_URL`,
   `NEXT_PUBLIC_APP_URL`
-- `BREVO_API_KEY` + `BREVO_SENDER_EMAIL` — required; without them verification
-  and reset emails cannot be delivered and production startup fails. The sender
-  must be registered and active in Brevo. `BREVO_SENDER_NAME` defaults to `APON`.
+- `RESEND_API_KEY` + `EMAIL_FROM` — preferred for verification and reset emails.
+  The sender must be verified in Resend. Complete Brevo credentials may be used
+  as a fallback when Resend is not configured.
 - Cloudinary credentials if uploads are enabled
 - `SMS_PROVIDER=console` may be used without Twilio; the app starts but phone
   verification and new RSVPs remain unavailable. To enable them, use

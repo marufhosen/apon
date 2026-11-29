@@ -39,6 +39,8 @@ const schema = z.object({
   TWILIO_AUTH_TOKEN: z.string().optional(),
   TWILIO_FROM: z.string().optional(),
 
+  RESEND_API_KEY: z.string().trim().optional(),
+  EMAIL_FROM: z.string().trim().min(1).default("APON <onboarding@resend.dev>"),
   BREVO_API_KEY: z.string().trim().optional(),
   BREVO_SENDER_EMAIL: z.string().email().optional(),
   BREVO_SENDER_NAME: z.string().trim().min(1).default("APON"),
@@ -78,7 +80,7 @@ if (!parsed.success) {
 export const env = parsed.data;
 
 /** True when real email delivery is configured (otherwise we log to console). */
-export const emailEnabled = Boolean(env.BREVO_API_KEY);
+export const emailEnabled = Boolean(env.RESEND_API_KEY || env.BREVO_API_KEY);
 
 /** True when real SMS delivery is configured (otherwise we log to console). */
 export const smsEnabled =
@@ -118,8 +120,9 @@ if (smsConfigurationError) throw new Error(smsConfigurationError);
 const emailConfigurationError = productionEmailConfigurationError({
   nodeEnv: env.NODE_ENV,
   nextPhase: process.env.NEXT_PHASE,
-  apiKey: env.BREVO_API_KEY,
-  senderEmail: env.BREVO_SENDER_EMAIL,
+  resendApiKey: env.RESEND_API_KEY,
+  brevoApiKey: env.BREVO_API_KEY,
+  brevoSenderEmail: env.BREVO_SENDER_EMAIL,
 });
 if (emailConfigurationError) throw new Error(emailConfigurationError);
 
