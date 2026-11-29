@@ -1046,6 +1046,7 @@
     "any": "Any (optional)",
     "narrowDown": "Narrow down",
     "clear": "Clear",
+    "retry": "Retry loading",
     "pickMoreSpecific": "Pick at least a district, upazila or city area.",
     "location": "Location",
     "anywhere": "Anywhere in Bangladesh",

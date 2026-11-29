@@ -12,7 +12,11 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Loader2, MapPin, Search, X } from "lucide-react";
 
-import { findLocations, loadLocationChildren } from "@/lib/actions/locations";
+import {
+  findLocations,
+  loadLocationBranches,
+  loadLocationChildren,
+} from "@/lib/actions/locations";
 import {
   type LocationCrumb,
   type LocationLevel,
@@ -76,11 +80,22 @@ export function LocationPicker({
   const [path, setPath] = useState<LocationCrumb[]>(initialTrail);
   /** options[i] = children of path[i - 1] (options[0] = divisions). */
   const [options, setOptions] = useState<Record<string, LocationOption[]>>({});
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
 
   const ensure = useCallback(async (parentId: number | null) => {
     const key = String(parentId ?? "root");
-    const rows = await loadChildren(parentId).catch(() => [] as LocationOption[]);
-    setOptions((o) => (o[key] ? o : { ...o, [key]: rows }));
+    setFailed((current) => {
+      if (!current.has(key)) return current;
+      const next = new Set(current);
+      next.delete(key);
+      return next;
+    });
+    try {
+      const rows = await loadChildren(parentId);
+      setOptions((current) => ({ ...current, [key]: rows }));
+    } catch {
+      setFailed((current) => new Set(current).add(key));
+    }
   }, []);
 
   // Load the root plus every level along the initial trail.
@@ -88,15 +103,13 @@ export function LocationPicker({
   useEffect(() => {
     let alive = true;
     const parents = [null, ...initial.map((c) => c.id)];
-    Promise.all(
-      parents.map((p) =>
-        loadChildren(p).then((rows) => [String(p ?? "root"), rows] as const),
-      ),
-    )
-      .then((entries) => {
-        if (alive) setOptions((o) => ({ ...Object.fromEntries(entries), ...o }));
+    loadLocationBranches(parents)
+      .then((branches) => {
+        if (alive) setOptions((current) => ({ ...branches, ...current }));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (alive) setFailed(new Set(parents.map((p) => String(p ?? "root"))));
+      });
     return () => {
       alive = false;
     };
@@ -146,7 +159,8 @@ export function LocationPicker({
         {columns.map((col, i) => {
           const rows = options[col.parentKey];
           const id = `${baseId}-${i}`;
-          const isLoading = !rows;
+          const hasFailed = failed.has(col.parentKey);
+          const isLoading = !rows && !hasFailed;
           return (
             <label key={col.parentKey} htmlFor={id} className="block space-y-1">
               <span className="text-muted-foreground flex items-center gap-1 text-[11px] font-medium tracking-wide uppercase">
@@ -154,11 +168,20 @@ export function LocationPicker({
                 {isLoading ? (
                   <Loader2 className="size-3 animate-spin" aria-hidden />
                 ) : null}
+                {hasFailed ? (
+                  <button
+                    type="button"
+                    className="text-destructive hover:underline"
+                    onClick={() => void ensure(i === 0 ? null : path[i - 1].id)}
+                  >
+                    {t("retry")}
+                  </button>
+                ) : null}
               </span>
               <NativeSelect
                 id={id}
                 value={col.selected ? String(col.selected.id) : ""}
-                disabled={!rows}
+                disabled={!rows || hasFailed}
                 onChange={(e) => {
                   const picked = rows?.find((r) => String(r.id) === e.target.value);
                   const base = path.slice(0, i);
@@ -234,6 +257,7 @@ function LocationSearch({ onPick }: { onPick: (trail: LocationCrumb[]) => void }
   const [results, setResults] = useState<LocationSearchResult[] | null>(null);
   const [pending, startTransition] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const requestId = useRef(0);
   const listId = useId();
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -241,12 +265,20 @@ function LocationSearch({ onPick }: { onPick: (trail: LocationCrumb[]) => void }
   function onInput(value: string) {
     setQuery(value);
     clearTimeout(timer.current);
+    const id = ++requestId.current;
     if (value.trim().length < 2) {
       setResults(null);
       return;
     }
     timer.current = setTimeout(() => {
-      startTransition(async () => setResults(await findLocations(value)));
+      startTransition(async () => {
+        try {
+          const next = await findLocations(value);
+          if (id === requestId.current) setResults(next);
+        } catch {
+          if (id === requestId.current) setResults([]);
+        }
+      });
     }, 250);
   }
 
